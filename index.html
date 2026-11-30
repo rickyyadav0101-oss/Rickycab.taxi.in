@@ -1,54 +1,118 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-  <title>Ricky Cab Booking</title> <meta name="google-site-verification" content="pMnBCSNU0FkyTIz3oFUAO5ZzlDfnM25ECGk6gUDe95M" />
+  <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#111827">
+  <title>Ricky Cab | Book Your Ride</title>
   <style>
-    body { font-family: Arial; padding:20px; background:#f2f2f2; }
-    .box { background:white; padding:20px; border-radius:10px; }
-    input, button { width:100%; padding:10px; margin-top:10px; }
-    button { background:black; color:white; }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 24px 14px; font-family: Arial, sans-serif; background: #f3f4f6; color: #111827; }
+    .container { max-width: 520px; margin: 24px auto; background: #fff; padding: 24px; border-radius: 16px; box-shadow: 0 8px 28px rgba(0,0,0,.08); }
+    h1 { margin: 0 0 8px; text-align: center; }
+    .subtitle { text-align: center; color: #6b7280; margin: 0 0 22px; }
+    label { display: block; margin: 14px 0 6px; font-weight: 600; }
+    input, select, button { width: 100%; padding: 13px; border: 1px solid #d1d5db; border-radius: 9px; font-size: 16px; }
+    input:focus, select:focus { outline: 2px solid #9ca3af; border-color: #6b7280; }
+    button { margin-top: 20px; border: 0; background: #111827; color: #fff; font-weight: 700; cursor: pointer; }
+    button:disabled { opacity: .6; cursor: wait; }
+    #message { margin-top: 16px; padding: 12px; border-radius: 8px; display: none; line-height: 1.45; }
+    .success { display: block !important; background: #ecfdf5; color: #065f46; }
+    .error { display: block !important; background: #fef2f2; color: #991b1b; }
+    .note { color: #6b7280; font-size: 13px; margin-top: 14px; line-height: 1.5; }
   </style>
 </head>
-
 <body>
+  <main class="container">
+    <h1>🚖 Ricky Cab</h1>
+    <p class="subtitle">Book your ride</p>
 
-<div class="box">
-  <h2>🚖 Book Scorpio</h2>
+    <form id="bookingForm">
+      <label for="customerName">Your name</label>
+      <input id="customerName" type="text" autocomplete="name" maxlength="80" required>
 
-  <form onsubmit="sendWhatsApp(event)">
-    <input type="text" id="name" placeholder="Your Name" required>
-    <input type="text" id="pickup" placeholder="Pickup Location" required>
-    <input type="text" id="drop" placeholder="Drop Location" required>
-    <input type="number" id="km" placeholder="Distance (KM)" required>
+      <label for="phone">Mobile number</label>
+      <input id="phone" type="tel" inputmode="numeric" autocomplete="tel" pattern="[6-9][0-9]{9}" maxlength="10" placeholder="10-digit mobile number" required>
 
-    <button type="submit">Book Now</button>
-  </form>
-</div>
+      <label for="pickup">Pickup location</label>
+      <input id="pickup" type="text" maxlength="200" placeholder="Enter pickup location" required>
 
-<script>
-function sendWhatsApp(e){
-  e.preventDefault();
+      <label for="drop">Drop location</label>
+      <input id="drop" type="text" maxlength="200" placeholder="Enter drop location" required>
 
-  let name = document.getElementById('name').value;
-  let pickup = document.getElementById('pickup').value;
-  let drop = document.getElementById('drop').value;
-  let km = document.getElementById('km').value;
+      <label for="journeyDate">Journey date</label>
+      <input id="journeyDate" type="date" required>
 
-  let price = km * 44;
+      <label for="journeyTime">Journey time</label>
+      <input id="journeyTime" type="time" required>
 
-  let msg = `🚖 New Booking
-Name: ${name}
-Pickup: ${pickup}
-Drop: ${drop}
-KM: ${km}
-Fare: ₹${price}`;
+      <label for="paymentMethod">Payment method</label>
+      <select id="paymentMethod" required>
+        <option value="">Choose payment method</option>
+        <option value="cash">Cash in Hand</option>
+        <option value="online">Online payment</option>
+      </select>
 
-  let phone = "9113191305";
+      <button id="submitButton" type="submit">Send Booking Request</button>
+      <div id="message" role="status" aria-live="polite"></div>
+    </form>
+    <p class="note">Your booking request will be submitted for review. Your ride is not confirmed until Ricky Cab accepts it. Do not make an advance payment unless you receive verified payment instructions.</p>
+  </main>
 
-  window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`);
-}
-</script>
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+    import { getFirestore, collection, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
+    const firebaseConfig = {
+      apiKey: "AIzaSyA36sS48zo8dCtLC9FItrfe1Rug97xZ0ak",
+      authDomain: "ricky-cab.firebaseapp.com",
+      projectId: "ricky-cab",
+      storageBucket: "ricky-cab.firebasestorage.app",
+      messagingSenderId: "90264163932",
+      appId: "1:90264163932:web:4bca47d48680ac83f2f899",
+      measurementId: "G-18BVP98BPH"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const form = document.getElementById("bookingForm");
+    const button = document.getElementById("submitButton");
+    const message = document.getElementById("message");
+    document.getElementById("journeyDate").min = new Date().toISOString().slice(0, 10);
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      message.className = "";
+      message.style.display = "none";
+      button.disabled = true;
+      button.textContent = "Submitting...";
+
+      const booking = {
+        customerName: document.getElementById("customerName").value.trim(),
+        phone: document.getElementById("phone").value.trim(),
+        pickup: document.getElementById("pickup").value.trim(),
+        drop: document.getElementById("drop").value.trim(),
+        journeyDate: document.getElementById("journeyDate").value,
+        journeyTime: document.getElementById("journeyTime").value,
+        paymentMethod: document.getElementById("paymentMethod").value,
+        status: "pending",
+        createdAt: serverTimestamp()
+      };
+
+      try {
+        await addDoc(collection(db, "bookings"), booking);
+        form.reset();
+        message.textContent = "Your booking request has been received. It is pending confirmation from Ricky Cab.";
+        message.className = "success";
+      } catch (error) {
+        console.error("Booking submission failed:", error);
+        message.textContent = "Booking could not be submitted. Please check your internet connection and try again.";
+        message.className = "error";
+      } finally {
+        button.disabled = false;
+        button.textContent = "Send Booking Request";
+      }
+    });
+  </script>
 </body>
 </html>
